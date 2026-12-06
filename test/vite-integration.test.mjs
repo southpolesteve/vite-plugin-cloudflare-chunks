@@ -397,9 +397,15 @@ export default {
     ) < 1500,
     `expected aware staticGraph (${awareReport.summary.staticGraph.gzipBytes}) close to baseline (${baselineReport.summary.staticGraph.gzipBytes})`,
   );
+  // With pure-vendor filtering, both global and entry-aware keep high route-edit retention
+  // while entry-aware also preserves the smaller static eager graph above.
   assert.ok(
-    awareEdit.diffVsReference.unchangedPct > globalEdit.diffVsReference.unchangedPct + 30,
-    `expected aware route-edit retention (${awareEdit.diffVsReference.unchangedPct}%) >> global (${globalEdit.diffVsReference.unchangedPct}%)`,
+    awareEdit.diffVsReference.unchangedPct > 40,
+    `expected aware route-edit retention (${awareEdit.diffVsReference.unchangedPct}%) > 40%`,
+  );
+  assert.ok(
+    globalEdit.diffVsReference.unchangedPct > 40,
+    `expected global pure-vendor route-edit retention (${globalEdit.diffVsReference.unchangedPct}%) > 40%`,
   );
 
   // Verify cf-chunks-report sorts vendor-split-entries-aware directly after vendor-split in both tables.

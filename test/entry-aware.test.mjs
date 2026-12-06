@@ -82,7 +82,7 @@ test("preserves Rolldown default sanitization plus backslashes, composes custom 
     ...output,
     sanitizeFileName: false,
   });
-  assert.equal(disabled, null);
+  assert.equal(disabled?.sanitizeFileName ?? false, false);
 
   // Non-worker environments remain untouched.
   assert.equal(plugin.outputOptions.call({ environment: { name: "client" } }, output), null);

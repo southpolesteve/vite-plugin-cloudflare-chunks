@@ -203,7 +203,7 @@ See [`src/index.d.ts`](./src/index.d.ts) for full TypeScript definitions:
 - `vendorEntriesAware`: boolean (experimental, default `false`, env `CF_CHUNKS_ENTRIES_AWARE`)
 - `vendorEntriesAwareMergeThreshold`: bytes (optional when `vendorEntriesAware` is enabled, env `CF_CHUNKS_ENTRIES_AWARE_MERGE_THRESHOLD`)
 - `vendorMaxSize`: bytes (default `2_000_000`, env `CF_CHUNKS_VENDOR_MAX_SIZE`)
-- `strictExecutionOrder`: boolean (default `true`)
+- `strictExecutionOrder`: boolean (default `true`, env `CF_CHUNKS_STRICT_EXECUTION_ORDER`)
 - `includeVersionInChunkName`: boolean (default `true`)
 - `stableChunkNames`: boolean (experimental, default `false`, env `CF_CHUNKS_STABLE_NAMES`)
 - `chunkDir`: string (default `"pkg"`)

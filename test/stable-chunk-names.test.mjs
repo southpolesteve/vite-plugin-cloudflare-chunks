@@ -90,7 +90,7 @@ test("uses stable Worker chunk paths only when opted in, warns on invalid combin
     plugin.configEnvironment("worker", worker, environment)?.build?.rolldownOptions?.output;
 
   const original = configOutput(cloudflareChunks());
-  assert.equal(original.chunkFileNames, "pkg/[name]-[hash].js");
+  assert.equal(original.chunkFileNames, undefined);
 
   const plugin = cloudflareChunks({ stableChunkNames: true, chunkDir: "" });
   const edited = configOutput(plugin);

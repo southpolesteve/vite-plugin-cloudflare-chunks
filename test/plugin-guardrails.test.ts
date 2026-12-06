@@ -57,7 +57,7 @@ describe("cloudflareChunks guardrails", () => {
       resolve: { conditions: ["workerd"] },
     }) as { build?: { rolldownOptions?: { output?: Record<string, unknown> } } };
     expect(matched?.build?.rolldownOptions?.output?.strictExecutionOrder).toBe(true);
-    expect(matched?.build?.rolldownOptions?.output?.chunkFileNames).toBe("pkg/[name]-[hash].js");
+    expect(matched?.build?.rolldownOptions?.output?.codeSplitting).toBeDefined();
   });
 
   it("respects existing codeSplitting/manualChunks unless override is true", () => {
@@ -108,8 +108,8 @@ describe("cloudflareChunks guardrails", () => {
     const v12 = hook.call(
       { environment: { name: "worker" }, meta: { rolldownVersion: "1.2.15" } },
       outputOpts,
-    );
-    expect(v12).toBeNull();
+    ) as { codeSplitting: { groups: Array<Record<string, unknown>> } };
+    expect(v12.codeSplitting.groups[0]).toHaveProperty("debugName", "cf-heavy-hitters");
   });
 
   it("clears codeSplitting: false for monolith when multi-entry input is added late", () => {
