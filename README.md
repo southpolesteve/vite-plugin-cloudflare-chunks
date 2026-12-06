@@ -204,6 +204,8 @@ See [`src/index.d.ts`](./src/index.d.ts) for full TypeScript definitions:
 - `vendorEntriesAwareMergeThreshold`: bytes (optional when `vendorEntriesAware` is enabled, env `CF_CHUNKS_ENTRIES_AWARE_MERGE_THRESHOLD`)
 - `vendorMaxSize`: bytes (default `2_000_000`, env `CF_CHUNKS_VENDOR_MAX_SIZE`)
 - `strictExecutionOrder`: boolean (default `true`, env `CF_CHUNKS_STRICT_EXECUTION_ORDER`)
+- `onDemandWrapping`: boolean (default `false`, env `CF_CHUNKS_ON_DEMAND_WRAPPING=1`) — enables Rolldown's `experimental.onDemandWrapping` alongside `strictExecutionOrder: true` to cut startup wrapping overhead.
+- `includeVersionInChunkName`: boolean (default `true`, or `false` when `stableChunkNames: true`, env `CF_CHUNKS_INCLUDE_VERSION=0|1`).
 - `splitInlineAssets`: boolean (default `true`, env `CF_CHUNKS_SPLIT_INLINE_ASSETS`) — splits large Vite `?inline` and `?raw` leaf assets (`>= vendorMinSize`) into per-asset cached chunks (`pkg/asset-*`) without merging eager and lazy routes.
 - `extraGroups`: `Array<object>` (default `[]`) — custom Rolldown `codeSplitting.groups` prepended ahead of the strategy's built-in groups (useful for generated data tables or stable workspace packages outside `node_modules`).
 - `benchmarkStartup`: boolean (default `false`, env `CF_CHUNKS_BENCH_STARTUP=1`) — measures cold `workerd` startup + ES module evaluation time in `closeBundle` (compared against an empty-Worker baseline) and adds a **Workerd Startup** column to `cf-chunks-report`. Also available standalone via `npx cf-chunks-startup <worker-out-dir>`.

@@ -17,7 +17,16 @@ export const STRATEGY_ORDER = [
   "per-package",
 ];
 
-const SUFFIX_ORDER = ["", "-entries-aware", "-stable-names", "-entries-aware-stable-names"];
+const SUFFIX_ORDER = [
+  "",
+  "-on-demand",
+  "-entries-aware",
+  "-entries-aware-on-demand",
+  "-stable-names",
+  "-stable-names-on-demand",
+  "-entries-aware-stable-names",
+  "-entries-aware-stable-names-on-demand",
+];
 
 // Match longest base names first so "adaptive-100k" matches before "adaptive".
 const SORTED_BASES = [...STRATEGY_ORDER].sort((a, b) => b.length - a.length);

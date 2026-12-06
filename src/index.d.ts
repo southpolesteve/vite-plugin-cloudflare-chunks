@@ -73,7 +73,19 @@ export interface CloudflareChunksOptions {
    * (e.g. `pkg-zod-v4.6.7`). Prevents collisions when multiple versions of the
    * same package are bundled (default: `true`).
    */
+  /**
+   * Include the package version in `pkg-<name>-v<version>` chunk names.
+   * Defaults to `true` for hashed chunk names and `false` when `stableChunkNames: true`
+   * (avoiding version-bump import cascades across importers).
+   * Override via `CF_CHUNKS_INCLUDE_VERSION=0|1`.
+   */
   includeVersionInChunkName?: boolean;
+  /**
+   * Enable Rolldown's `experimental.onDemandWrapping` alongside `strictExecutionOrder: true`
+   * to replace wrap-all `__esmMin` with hazard-derived selective wrapping (default: `false`).
+   * Override via `CF_CHUNKS_ON_DEMAND_WRAPPING=1`.
+   */
+  onDemandWrapping?: boolean;
   /**
    * Split large Vite `?inline` and `?raw` leaf assets (>= `vendorMinSize`) into
    * their own per-asset cached chunks so app edits don't invalidate embedded fonts,

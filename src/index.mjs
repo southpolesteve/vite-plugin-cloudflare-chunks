@@ -361,16 +361,29 @@ export function cloudflareChunks(userOptions = {}) {
         `because entry-aware grouping updates vendor chunk names and membership.`,
     );
   }
-  const reportStrategy = [
-    strategy,
-    ...(vendorEntriesAware ? ["entries-aware"] : []),
-    ...(stableChunkNames ? ["stable-names"] : []),
-  ].join("-");
   const strictExecutionOrder = parseEnvBool(
     process.env.CF_CHUNKS_STRICT_EXECUTION_ORDER,
     userOptions.strictExecutionOrder ?? true,
   );
-  const includeVersionInChunkName = userOptions.includeVersionInChunkName ?? true;
+  const requestedOnDemandWrapping = parseEnvBool(
+    process.env.CF_CHUNKS_ON_DEMAND_WRAPPING,
+    userOptions.onDemandWrapping ?? false,
+  );
+  const onDemandWrapping =
+    strategy !== "baseline" &&
+    strategy !== "monolith" &&
+    strictExecutionOrder &&
+    requestedOnDemandWrapping;
+  const reportStrategy = [
+    strategy,
+    ...(vendorEntriesAware ? ["entries-aware"] : []),
+    ...(stableChunkNames ? ["stable-names"] : []),
+    ...(onDemandWrapping ? ["on-demand"] : []),
+  ].join("-");
+  const includeVersionInChunkName = parseEnvBool(
+    process.env.CF_CHUNKS_INCLUDE_VERSION,
+    userOptions.includeVersionInChunkName ?? !stableChunkNames,
+  );
   const splitInlineAssets = parseEnvBool(
     process.env.CF_CHUNKS_SPLIT_INLINE_ASSETS,
     userOptions.splitInlineAssets ?? true,
@@ -520,6 +533,14 @@ export function cloudflareChunks(userOptions = {}) {
       return {
         build: {
           rolldownOptions: {
+            ...(onDemandWrapping
+              ? {
+                  experimental: {
+                    ...config.build?.rolldownOptions?.experimental,
+                    onDemandWrapping: true,
+                  },
+                }
+              : {}),
             output: {
               ...(strategy !== "monolith" ? { strictExecutionOrder } : {}),
               ...(stableChunkFileNamesFn ? { chunkFileNames: stableChunkFileNamesFn } : {}),
@@ -800,6 +821,8 @@ export function cloudflareChunks(userOptions = {}) {
             strategy === "baseline"
               ? (_outputOptions.strictExecutionOrder ?? null)
               : strategy !== "monolith" && strictExecutionOrder,
+          onDemandWrapping: strategy === "baseline" ? null : onDemandWrapping,
+          includeVersionInChunkName: strategy === "baseline" ? null : includeVersionInChunkName,
         },
         rolldownVersion: this.meta?.rolldownVersion ?? null,
         buildDurationMs,

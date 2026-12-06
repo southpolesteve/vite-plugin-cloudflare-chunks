@@ -210,4 +210,34 @@ describe("cloudflareChunks guardrails", () => {
 
     expect(log).not.toHaveBeenCalled();
   });
+
+  it("enables Rolldown experimental.onDemandWrapping when opted in", () => {
+    const plugin = cloudflareChunks({ strategy: "adaptive", onDemandWrapping: true });
+    const cfg = callConfigEnvironment(plugin, "worker", {
+      resolve: { conditions: ["workerd"] },
+    }) as {
+      build?: { rolldownOptions?: { experimental?: { onDemandWrapping?: boolean } } };
+    };
+    expect(cfg?.build?.rolldownOptions?.experimental?.onDemandWrapping).toBe(true);
+  });
+
+  it("defaults includeVersionInChunkName to false when stableChunkNames is true", () => {
+    const stable = cloudflareChunks({ strategy: "adaptive", stableChunkNames: true });
+    const cfg = callConfigEnvironment(stable, "worker", {
+      resolve: { conditions: ["workerd"] },
+    }) as {
+      build?: {
+        rolldownOptions?: {
+          output?: {
+            codeSplitting?: {
+              groups?: Array<{ debugName?: string; name?: (id: string) => string | null }>;
+            };
+          };
+        };
+      };
+    };
+    const groups = cfg?.build?.rolldownOptions?.output?.codeSplitting?.groups ?? [];
+    const heavy = groups.find((g) => g.debugName === "cf-heavy-hitters");
+    expect(heavy?.name?.("/repo/node_modules/zod/index.js")).toBe("pkg-zod");
+  });
 });
