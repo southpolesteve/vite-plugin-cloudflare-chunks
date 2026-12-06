@@ -16,6 +16,7 @@ import path from "node:path";
 const HARNESS_MODULE = "__cf_chunks_startup_probe__.mjs";
 const CAPNP_FILE = "__cf_chunks_startup_probe__.capnp";
 const DEFAULT_RUNS = 9;
+const TEXT_MODULE_EXTS = new Set([".txt", ".html", ".htm", ".sql", ".css", ".svg", ".md", ".xml"]);
 const DEFAULT_WARMUP = 1;
 
 /**
@@ -90,6 +91,8 @@ function collectBundleModules(rootDir, sub = "") {
       out.push({ rel, kind: "wasmModule" });
     } else if (ent.name.endsWith(".json")) {
       out.push({ rel, kind: "json" });
+    } else if (TEXT_MODULE_EXTS.has(path.extname(ent.name).toLowerCase())) {
+      out.push({ rel, kind: "text" });
     }
   }
   return out;
@@ -285,8 +288,14 @@ export function measureWorkerdStartup(opts) {
     };
   }
 
-  const compatibilityDate =
+  const requestedCompatDate =
     opts.compatibilityDate ?? wranglerHint?.compatibilityDate ?? workerd.compatibilityDate;
+  // Clamp to the local workerd binary's max supported compatibilityDate so newer
+  // wrangler.json dates don't break local startup probes.
+  const compatibilityDate =
+    workerd.compatibilityDate && requestedCompatDate > workerd.compatibilityDate
+      ? workerd.compatibilityDate
+      : requestedCompatDate;
   const compatibilityFlags = opts.compatibilityFlags ?? wranglerHint?.compatibilityFlags ?? [];
 
   let emptyMedianMs =

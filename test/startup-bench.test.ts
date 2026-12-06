@@ -119,4 +119,22 @@ export default app;
     expect(res.skipped).toBe(false);
     expect(res.error).toMatch(/require_react|not a function/i);
   });
+
+  it("embeds .html text modules and clamps future wrangler.json compatibility_date", () => {
+    const outDir = makeTempDir("cf-chunks-text-compat-");
+    mkdirSync(path.join(outDir, "assets"), { recursive: true });
+    writeFileSync(path.join(outDir, "assets/email.html"), "<h1>Hello</h1>\n");
+    writeFileSync(
+      path.join(outDir, "wrangler.json"),
+      JSON.stringify({ main: "index.js", compatibility_date: "2099-01-01" }),
+    );
+    writeFileSync(
+      path.join(outDir, "index.js"),
+      `import html from "./assets/email.html";\nexport default { fetch() { return new Response(html); } };\n`,
+    );
+
+    const res = measureWorkerdStartup({ outDir, runs: 2, warmup: 0 });
+    expect(res.ok).toBe(true);
+    expect(res.moduleCount).toBe(2);
+  }, 30_000);
 });
