@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+      - run: npm ci
+      - name: Format & Lint (Vite+ / Oxfmt / Oxlint)
+        run: npx vp check
+      - name: Typecheck (TSRS)
+        run: npm run typecheck
+      - name: Unit & Integration Tests (Vitest via Vite+)
+        run: npm test
+      - name: Regression Benchmark
+        run: npm run bench
+
+  rolldown-1-1-compat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+      - run: npm ci
+      - name: Install Vite 8.1.6 (Rolldown 1.1.5)
+        run: npm install --no-save vite@8.1.6
+      - name: Run Integration Tests on Rolldown 1.1.5
+        run: npm test

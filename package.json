@@ -2,14 +2,20 @@
   "name": "vite-plugin-cloudflare-chunks",
   "version": "0.1.4",
   "description": "Experimental Rolldown code-splitting strategies for Cloudflare Workers (@cloudflare/vite-plugin + Vite 8)",
-  "type": "module",
-  "main": "./src/index.mjs",
-  "types": "./src/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./src/index.d.ts",
-      "import": "./src/index.mjs"
-    }
+  "keywords": [
+    "cloudflare",
+    "cloudflare-workers",
+    "code-splitting",
+    "rolldown",
+    "vite",
+    "vite-plugin",
+    "workerd"
+  ],
+  "license": "MIT",
+  "author": "Steve Faulkner",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/southpolesteve/vite-plugin-cloudflare-chunks.git"
   },
   "bin": {
     "cf-chunks-report": "./bin/cf-chunks-report.mjs"
@@ -21,23 +27,32 @@
     "AGENTS.md",
     "LICENSE"
   ],
-  "keywords": [
-    "cloudflare",
-    "cloudflare-workers",
-    "vite",
-    "vite-plugin",
-    "rolldown",
-    "workerd",
-    "code-splitting"
-  ],
-  "author": "Steve Faulkner",
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/southpolesteve/vite-plugin-cloudflare-chunks.git"
+  "type": "module",
+  "main": "./src/index.mjs",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.mjs"
+    }
   },
-  "engines": {
-    "node": ">=20.19.0"
+  "scripts": {
+    "test": "vp test run",
+    "lint": "vp lint",
+    "fmt": "vp fmt",
+    "fmt:check": "vp fmt --check",
+    "typecheck": "tsrs --noEmit",
+    "check": "vp check && npm run typecheck",
+    "bench": "node scripts/bench.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.1",
+    "@types/node": "^24.0.0",
+    "hono": "^4.13.23",
+    "tsrs": "^7.1.0-beta.tsrs9",
+    "vite": "^8.4.1",
+    "vite-plus": "^1.9.0",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "vite": "^8.0.0"
@@ -46,5 +61,8 @@
     "@cloudflare/vite-plugin": {
       "optional": true
     }
+  },
+  "engines": {
+    "node": ">=20.19.0"
   }
 }

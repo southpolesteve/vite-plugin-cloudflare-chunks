@@ -95,9 +95,7 @@ function isVendorChunk(chunk) {
     return true;
   }
   const modIds = Object.keys(chunk.modules ?? {});
-  return (
-    modIds.length > 0 && modIds.every((id) => NODE_MODULES_RE.test(id))
-  );
+  return modIds.length > 0 && modIds.every((id) => NODE_MODULES_RE.test(id));
 }
 
 /**
@@ -112,13 +110,8 @@ function isVendorChunk(chunk) {
  * }} opts
  */
 function buildCodeSplitting(opts) {
-  const {
-    strategy,
-    heavyHitterMinSize,
-    vendorMinSize,
-    vendorMaxSize,
-    includeVersionInChunkName,
-  } = opts;
+  const { strategy, heavyHitterMinSize, vendorMinSize, vendorMaxSize, includeVersionInChunkName } =
+    opts;
 
   if (strategy === "monolith") {
     return false;
@@ -158,9 +151,7 @@ function buildCodeSplitting(opts) {
 
   // "adaptive" (50 KB default) or "adaptive-100k" (100 KB default)
   const heavyMin =
-    strategy === "adaptive-100k" && heavyHitterMinSize === 50_000
-      ? 100_000
-      : heavyHitterMinSize;
+    strategy === "adaptive-100k" && heavyHitterMinSize === 50_000 ? 100_000 : heavyHitterMinSize;
 
   return {
     groups: [
@@ -195,30 +186,26 @@ export function cloudflareChunks(userOptions = {}) {
   if (!VALID_STRATEGIES.has(strategy)) {
     throw new Error(
       `[vite-plugin-cloudflare-chunks] Unknown strategy "${strategy}". ` +
-        `Expected one of: ${[...VALID_STRATEGIES].join(", ")}.`
+        `Expected one of: ${[...VALID_STRATEGIES].join(", ")}.`,
     );
   }
 
   const heavyHitterMinSize = parseEnvBytes(
     process.env.CF_CHUNKS_HEAVY_MIN_SIZE,
-    userOptions.heavyHitterMinSize ?? 50_000
+    userOptions.heavyHitterMinSize ?? 50_000,
   );
   const vendorMinSize = parseEnvBytes(
     process.env.CF_CHUNKS_VENDOR_MIN_SIZE,
-    userOptions.vendorMinSize ?? 20_000
+    userOptions.vendorMinSize ?? 20_000,
   );
   const vendorMaxSize = parseEnvBytes(
     process.env.CF_CHUNKS_VENDOR_MAX_SIZE,
-    userOptions.vendorMaxSize ?? 2_000_000
+    userOptions.vendorMaxSize ?? 2_000_000,
   );
   const strictExecutionOrder = userOptions.strictExecutionOrder ?? true;
-  const includeVersionInChunkName =
-    userOptions.includeVersionInChunkName ?? true;
+  const includeVersionInChunkName = userOptions.includeVersionInChunkName ?? true;
   const chunkDir = (userOptions.chunkDir ?? "pkg").replace(/^\/+|\/+$/g, "");
-  const report = parseEnvBool(
-    process.env.CF_CHUNKS_REPORT,
-    userOptions.report ?? true
-  );
+  const report = parseEnvBool(process.env.CF_CHUNKS_REPORT, userOptions.report ?? true);
   const reportDir = userOptions.reportDir ?? ".cloudflare/chunk-report";
   const override = userOptions.override ?? Boolean(envStrategy);
   const explicitEnvironments = userOptions.environments;
@@ -260,15 +247,14 @@ export function cloudflareChunks(userOptions = {}) {
         !override &&
         existingOutput &&
         !Array.isArray(existingOutput) &&
-        (existingOutput.codeSplitting !== undefined ||
-          existingOutput.manualChunks !== undefined)
+        (existingOutput.codeSplitting !== undefined || existingOutput.manualChunks !== undefined)
       ) {
         if (!warnedSkipEnvs.has(name)) {
           warnedSkipEnvs.add(name);
           console.warn(
             `[cloudflare-chunks] Skipping environment "${name}" because ` +
               `rolldownOptions.output.codeSplitting/manualChunks is already configured. ` +
-              `Pass { override: true } or set CF_CHUNKS_STRATEGY to override.`
+              `Pass { override: true } or set CF_CHUNKS_STRATEGY to override.`,
           );
         }
         return;
@@ -276,8 +262,7 @@ export function cloudflareChunks(userOptions = {}) {
 
       activeEnvs.add(name);
 
-      const input =
-        config.build?.rolldownOptions?.input ?? config.build?.rollupOptions?.input;
+      const input = config.build?.rolldownOptions?.input ?? config.build?.rollupOptions?.input;
       const multiInput = isMultiInput(input);
       if (multiInput) {
         multiEntryEnvs.add(name);
@@ -298,13 +283,11 @@ export function cloudflareChunks(userOptions = {}) {
         console.warn(
           `[cloudflare-chunks] Environment "${name}" has multiple entry points; ` +
             `Rolldown does not support codeSplitting: false on multi-entry builds. ` +
-            `Using Rolldown's default baseline for "monolith".`
+            `Using Rolldown's default baseline for "monolith".`,
         );
       }
 
-      const chunkFileNames = chunkDir
-        ? `${chunkDir}/[name]-[hash].js`
-        : `[name]-[hash].js`;
+      const chunkFileNames = chunkDir ? `${chunkDir}/[name]-[hash].js` : `[name]-[hash].js`;
 
       return {
         build: {
@@ -343,7 +326,7 @@ export function cloudflareChunks(userOptions = {}) {
       if (!this.meta?.rolldownVersion) {
         this.warn(
           `[cloudflare-chunks] Rolldown was not detected on environment "${envName}". ` +
-            `This plugin requires Vite 8+ (Rolldown) and @cloudflare/vite-plugin.`
+            `This plugin requires Vite 8+ (Rolldown) and @cloudflare/vite-plugin.`,
         );
       }
 
@@ -362,7 +345,7 @@ export function cloudflareChunks(userOptions = {}) {
       if (next.codeSplitting === false && multiEntryEnvs.has(envName)) {
         console.warn(
           `[cloudflare-chunks] Environment "${envName}" has multiple entry points; ` +
-            `clearing codeSplitting: false and using Rolldown's default baseline for "monolith".`
+            `clearing codeSplitting: false and using Rolldown's default baseline for "monolith".`,
         );
         next = { ...next, codeSplitting: undefined };
         changed = true;
@@ -413,7 +396,7 @@ export function cloudflareChunks(userOptions = {}) {
         this.error(
           `[cloudflare-chunks] Emitted chunk(s) with unsupported extension(s): ` +
             `${badChunks.map((c) => c.fileName).join(", ")}. ` +
-            `Cloudflare Workers module rules require .js or .mjs.`
+            `Cloudflare Workers module rules require .js or .mjs.`,
         );
       }
 
@@ -481,9 +464,7 @@ export function cloudflareChunks(userOptions = {}) {
             unchangedBytes,
             totalBytes: totalRawBytes,
             unchangedPct:
-              totalRawBytes > 0
-                ? Number(((unchangedBytes / totalRawBytes) * 100).toFixed(1))
-                : 100,
+              totalRawBytes > 0 ? Number(((unchangedBytes / totalRawBytes) * 100).toFixed(1)) : 100,
           };
         }
       } catch {
@@ -513,9 +494,7 @@ export function cloudflareChunks(userOptions = {}) {
           entryRawBytes,
           vendorRawBytes,
           vendorSharePct:
-            totalRawBytes > 0
-              ? Number(((vendorRawBytes / totalRawBytes) * 100).toFixed(1))
-              : 0,
+            totalRawBytes > 0 ? Number(((vendorRawBytes / totalRawBytes) * 100).toFixed(1)) : 0,
         },
         diffVsPrevious,
         chunks: chunkSummaries,
@@ -528,7 +507,7 @@ export function cloudflareChunks(userOptions = {}) {
         this.warn(
           `[cloudflare-chunks] Failed to write report to ${reportPath}: ${
             err instanceof Error ? err.message : String(err)
-          }`
+          }`,
         );
       }
 
@@ -542,7 +521,7 @@ export function cloudflareChunks(userOptions = {}) {
           `gzip=${formatKB(totalGzipBytes)} entry=${formatKB(entryRawBytes)} ` +
           `vendor=${formatKB(vendorRawBytes)}` +
           (buildDurationMs !== null ? ` build=${buildDurationMs}ms` : "") +
-          diffNote
+          diffNote,
       );
     },
   };

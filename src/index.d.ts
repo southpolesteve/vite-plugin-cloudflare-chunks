@@ -86,8 +86,6 @@ export interface CloudflareChunksOptions {
   reportDir?: string;
 }
 
-export declare function cloudflareChunks(
-  options?: CloudflareChunksOptions
-): Plugin;
+export declare function cloudflareChunks(options?: CloudflareChunksOptions): Plugin;
 
 export default cloudflareChunks;

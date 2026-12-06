@@ -61,14 +61,12 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import { cloudflareChunks } from "vite-plugin-cloudflare-chunks";
 
 export default defineConfig({
-  plugins: [
-    cloudflare(),
-    cloudflareChunks(),
-  ],
+  plugins: [cloudflare(), cloudflareChunks()],
 });
 ```
 
 Notes:
+
 - The plugin runs with `enforce: "post"` and **only** modifies Cloudflare Worker environments (detected via `resolve.conditions.includes("workerd")`, never `client`).
 - It respects the `CF_CHUNKS_STRATEGY` environment variable, so you do **not** need to edit `vite.config.ts` between benchmark runs.
 - By default, it writes JSON reports to `.cloudflare/chunk-report/`. Make sure `.cloudflare/` is ignored or cleaned up before committing.
@@ -89,7 +87,7 @@ CF_CHUNKS_STRATEGY=adaptive      npx vite build
 CF_CHUNKS_STRATEGY=per-package   npx vite build
 ```
 
-*(Substitute the project's actual build command, e.g., `pnpm build` or `cf build`, if it wraps `vite build`.)*
+_(Substitute the project's actual build command, e.g., `pnpm build` or `cf build`, if it wraps `vite build`.)_
 
 ---
 
@@ -144,7 +142,7 @@ Use these guidelines when recommending a strategy to the user:
 
 - **Total Worker bundle `< 100 KB`:** `monolith` is usually optimal (`adaptive` automatically collapses to a monolith when `node_modules < 50 KB` anyway).
 - **Medium Worker (`100 KB – 500 KB`) with few large deps:** compare `vendor-split` vs `adaptive`; prefer whichever gives `>= 70%` app-edit cache reuse with minimal gzip overhead (`< 2%`) and low chunk count (`2–6` chunks).
-- **Larger Worker (`> 500 KB`) or heavy frameworks/SDKs (React, Zod, Hono, AI SDK, Drizzle, etc.):** `adaptive` (50 KB threshold) or `adaptive-100k` (100 KB threshold) usually wins — high cache reuse on app edits *and* on single-package upgrades, without `per-package`'s chunk explosion.
+- **Larger Worker (`> 500 KB`) or heavy frameworks/SDKs (React, Zod, Hono, AI SDK, Drizzle, etc.):** `adaptive` (50 KB threshold) or `adaptive-100k` (100 KB threshold) usually wins — high cache reuse on app edits _and_ on single-package upgrades, without `per-package`'s chunk explosion.
 - **Watch out for:**
   - If `gzip` overhead is `> 5%` or chunk count is `> 30`, try raising `heavyHitterMinSize` (e.g. `100_000` or `150_000`).
   - If a framework plugin already configures `rolldownOptions.output.codeSplitting`, note what it was doing and whether `cloudflareChunks` helped or conflicted.

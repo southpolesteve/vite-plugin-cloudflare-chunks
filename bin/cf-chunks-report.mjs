@@ -2,18 +2,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-const reportDir = path.resolve(
-  process.cwd(),
-  process.argv[2] || ".cloudflare/chunk-report"
-);
+const reportDir = path.resolve(process.cwd(), process.argv[2] || ".cloudflare/chunk-report");
 
-const STRATEGY_ORDER = [
-  "monolith",
-  "vendor-split",
-  "adaptive-100k",
-  "adaptive",
-  "per-package",
-];
+const STRATEGY_ORDER = ["monolith", "vendor-split", "adaptive-100k", "adaptive", "per-package"];
 
 function formatKB(bytes) {
   return `${(bytes / 1024).toFixed(1)} KB`;
@@ -31,9 +22,7 @@ try {
   files = readdirSync(reportDir).filter((f) => f.endsWith(".json"));
 } catch {
   console.error(`No report directory found at ${reportDir}`);
-  console.error(
-    `Run one or more builds with CF_CHUNKS_STRATEGY=<strategy> first.`
-  );
+  console.error(`Run one or more builds with CF_CHUNKS_STRATEGY=<strategy> first.`);
   process.exit(1);
 }
 
@@ -71,7 +60,7 @@ for (const [envName, reports] of byEnv.entries()) {
   }
   console.log("");
   console.log(
-    "| Strategy | Chunks | Total Raw | Total Gzip (vs monolith) | Entry Chunk | Vendor Chunks | Build Time | App-Edit Cache Reuse |"
+    "| Strategy | Chunks | Total Raw | Total Gzip (vs monolith) | Entry Chunk | Vendor Chunks | Build Time | App-Edit Cache Reuse |",
   );
   console.log("|---|---:|---:|---:|---:|---:|---:|---:|");
 
@@ -87,7 +76,7 @@ for (const [envName, reports] of byEnv.entries()) {
     const buildMs = r.buildDurationMs !== null ? `${r.buildDurationMs} ms` : "—";
 
     console.log(
-      `| \`${r.strategy}\` | ${s.chunkCount} | ${formatKB(s.totalRawBytes)} | ${formatKB(s.totalGzipBytes)} (${gzipDelta}) | ${formatKB(s.entryRawBytes)} | ${formatKB(s.vendorRawBytes)} | ${buildMs} | ${reuse} |`
+      `| \`${r.strategy}\` | ${s.chunkCount} | ${formatKB(s.totalRawBytes)} | ${formatKB(s.totalGzipBytes)} (${gzipDelta}) | ${formatKB(s.entryRawBytes)} | ${formatKB(s.vendorRawBytes)} | ${buildMs} | ${reuse} |`,
     );
   }
 
@@ -97,13 +86,13 @@ for (const [envName, reports] of byEnv.entries()) {
   if (adaptive?.chunks?.length) {
     console.log("");
     console.log(
-      `<details><summary>Top chunks for <code>${adaptive.strategy}</code> (${adaptive.chunks.length} total)</summary>\n`
+      `<details><summary>Top chunks for <code>${adaptive.strategy}</code> (${adaptive.chunks.length} total)</summary>\n`,
     );
     console.log("| Chunk | Role | Raw | Gzip | Modules |");
     console.log("|---|---|---:|---:|---:|");
     for (const c of adaptive.chunks.slice(0, 15)) {
       console.log(
-        `| \`${c.fileName}\` | ${c.isEntry ? "entry" : "chunk"} | ${formatKB(c.rawBytes)} | ${formatKB(c.gzipBytes)} | ${c.moduleCount} |`
+        `| \`${c.fileName}\` | ${c.isEntry ? "entry" : "chunk"} | ${formatKB(c.rawBytes)} | ${formatKB(c.gzipBytes)} | ${c.moduleCount} |`,
       );
     }
     console.log("\n</details>");

@@ -83,8 +83,7 @@ export function createPackageNamer(opts = {}) {
         const raw = readFileSync(pkgPath, "utf8");
         const parsed = JSON.parse(raw);
         if (typeof parsed.name === "string" && parsed.name.length > 0) {
-          const hasVersion =
-            typeof parsed.version === "string" && parsed.version.length > 0;
+          const hasVersion = typeof parsed.version === "string" && parsed.version.length > 0;
           if (hasVersion) {
             found = { name: parsed.name, version: parsed.version };
             break;
@@ -149,7 +148,8 @@ export function createPackageNamer(opts = {}) {
     if (!/[\\/]node_modules[\\/]/.test(clean)) return undefined;
 
     const pkg =
-      findNearestPackage(path.dirname(clean)) ?? fallbackFromPath(clean);
+      (path.isAbsolute(clean) ? findNearestPackage(path.dirname(clean)) : null) ??
+      fallbackFromPath(clean);
     if (!pkg) return undefined;
 
     return `pkg-${toChunkToken(pkg.name, includeVersion ? pkg.version : null)}`;
