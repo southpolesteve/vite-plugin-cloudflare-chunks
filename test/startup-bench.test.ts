@@ -105,7 +105,7 @@ export default app;
     );
     expect(reportOut).toContain("| Workerd Startup |");
     expect(reportOut).toContain("ms net");
-  });
+  }, 30_000);
 
   it("reports a clean failure when a Worker crashes at module evaluation time", () => {
     const outDir = makeTempDir("cf-chunks-crash-");

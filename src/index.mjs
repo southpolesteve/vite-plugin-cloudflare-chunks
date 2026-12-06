@@ -598,6 +598,21 @@ export function cloudflareChunks(userOptions = {}) {
       let next = opts;
       let changed = false;
 
+      // Vite inherits top-level build.rollupOptions/rolldownOptions.output.manualChunks
+      // (often written for the browser client) into every Worker environment.
+      // Clear it when this plugin manages codeSplitting so monolith doesn't crash with
+      // '"output.manualChunks" cannot be used when "output.codeSplitting" is set to false'
+      // and split strategies don't run with conflicting client manualChunks rules.
+      if (next.manualChunks !== undefined) {
+        console.warn(
+          `[cloudflare-chunks] Clearing inherited output.manualChunks on environment "${envName}" ` +
+            `so strategy "${strategy}" can manage Worker codeSplitting cleanly.`,
+        );
+        const { manualChunks: _omit, ...rest } = next;
+        next = rest;
+        changed = true;
+      }
+
       // Safety fallback for frameworks (Astro, SvelteKit) that add multiple
       // entries after configEnvironment() runs.
       if (next.codeSplitting === false && multiEntryEnvs.has(envName)) {

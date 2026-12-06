@@ -240,4 +240,29 @@ describe("cloudflareChunks guardrails", () => {
     const heavy = groups.find((g) => g.debugName === "cf-heavy-hitters");
     expect(heavy?.name?.("/repo/node_modules/zod/index.js")).toBe("pkg-zod");
   });
+
+  it("clears inherited output.manualChunks in outputOptions when overriding", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const plugin = cloudflareChunks({ strategy: "monolith", override: true });
+    const cfg = callConfigEnvironment(plugin, "worker", {
+      resolve: { conditions: ["workerd"] },
+    }) as { build: { rolldownOptions: { output: Record<string, unknown> } } };
+
+    const outputHook = plugin.outputOptions as unknown as (
+      this: { environment?: { name: string }; meta?: { rolldownVersion?: string } },
+      opts: Record<string, unknown>,
+    ) => Record<string, unknown> | null;
+
+    const adjusted = outputHook.call(
+      { environment: { name: "worker" }, meta: { rolldownVersion: "1.3.4" } },
+      {
+        ...cfg.build.rolldownOptions.output,
+        manualChunks: (id: string) => (id.includes("react") ? "react-vendor" : undefined),
+      },
+    );
+    expect(adjusted).not.toBeNull();
+    expect(adjusted).not.toHaveProperty("manualChunks");
+    expect(adjusted?.codeSplitting).toBe(false);
+    expect(warn).toHaveBeenCalled();
+  });
 });
