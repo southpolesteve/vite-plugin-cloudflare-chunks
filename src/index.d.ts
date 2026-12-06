@@ -1,6 +1,7 @@
 import type { Plugin } from "vite";
 
 export type ChunkStrategy =
+  | "baseline"
   | "adaptive"
   | "adaptive-100k"
   | "vendor-split"
@@ -18,6 +19,7 @@ export interface CloudflareChunksOptions {
    * - `"adaptive-100k"`: same as `"adaptive"` with a `100 KB` heavy-hitter threshold.
    * - `"vendor-split"`: 2-chunk split (`index.js` + `vendor` for node_modules).
    * - `"per-package"`: every node_modules package gets its own versioned chunk.
+   * - `"baseline"`: collect a report with the project’s existing output settings.
    * - `"monolith"`: `codeSplitting: false` (baseline for A/B comparison).
    */
   strategy?: ChunkStrategy;
@@ -42,6 +44,24 @@ export interface CloudflareChunksOptions {
   vendorMaxSize?: number;
 
   /**
+   * Group `node_modules` chunks by which Rolldown entries use them and disable
+   * recursive dependency pulling (`includeDependenciesRecursively: false`) so
+   * app/virtual route loaders stay out of shared vendor chunks. Applies to
+   * `vendor-split`, `adaptive`, `adaptive-100k`, and `per-package` (ignored
+   * with a warning on `baseline` and `monolith`). Experimental and off by
+   * default. Override via `CF_CHUNKS_ENTRIES_AWARE`.
+   */
+  vendorEntriesAware?: boolean;
+
+  /**
+   * Optional Rolldown `entriesAwareMergeThreshold` (in bytes) when
+   * `vendorEntriesAware` is enabled. Merges small entry-aware vendor subgroups
+   * below this size into their closest entry-set neighbor to curb chunk
+   * fragmentation. Override via `CF_CHUNKS_ENTRIES_AWARE_MERGE_THRESHOLD`.
+   */
+  vendorEntriesAwareMergeThreshold?: number;
+
+  /**
    * Enable Rolldown's `output.strictExecutionOrder` to prevent silent top-level
    * initialization-order inversions when splitting packages (default: `true`).
    */
@@ -59,6 +79,15 @@ export interface CloudflareChunksOptions {
    * (default: `"pkg"`). Set to `""` for flat output.
    */
   chunkDir?: string;
+
+  /**
+   * Derive Worker chunk paths from their module identities instead of content
+   * hashes (facade chunks hash their normalized `facadeModuleId`; shared
+   * chunks hash their chunk name and normalized `moduleIds`). Experimental and
+   * off by default; ignored with a warning on `baseline`. Override via
+   * `CF_CHUNKS_STABLE_NAMES`.
+   */
+  stableChunkNames?: boolean;
 
   /**
    * Explicit list of Vite environment names to target. When omitted, all
@@ -84,6 +113,12 @@ export interface CloudflareChunksOptions {
    * (default: `".cloudflare/chunk-report"`).
    */
   reportDir?: string;
+
+  /**
+   * Save a named benchmark case. Each edit is compared to the reference for
+   * the same environment and strategy. Override via CF_CHUNKS_CASE.
+   */
+  benchmarkCase?: "reference" | "no-op" | "entry-edit" | "route-edit" | "dependency-update";
 }
 
 export declare function cloudflareChunks(options?: CloudflareChunksOptions): Plugin;
