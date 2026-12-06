@@ -160,7 +160,7 @@ describe("createPureVendorChecker", () => {
       );
       const groups = envConfig.build.rolldownOptions.output.codeSplitting.groups;
       assert.ok(Array.isArray(groups) && groups.length > 0);
-      for (const group of groups) {
+      for (const group of groups.filter((g) => g.debugName !== "cf-inline-assets")) {
         assert.equal(typeof group.name, "function");
         assert.equal(group.name("/app/node_modules/astro/app.js", ctx), null);
         assert.ok(typeof group.name("/app/node_modules/zod/index.js", ctx) === "string");

@@ -19,7 +19,9 @@ test("applies entriesAware, includeDependenciesRecursively: false, and optional 
       vendorEntriesAwareMergeThreshold: 12_000,
     });
     assert.equal(output.strictExecutionOrder, true);
-    for (const group of output.codeSplitting.groups) {
+    for (const group of output.codeSplitting.groups.filter(
+      (g) => g.debugName !== "cf-inline-assets",
+    )) {
       assert.equal(group.entriesAware, true);
       assert.equal(group.includeDependenciesRecursively, false);
       assert.equal(group.entriesAwareMergeThreshold, 12_000);

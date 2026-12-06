@@ -109,7 +109,8 @@ describe("cloudflareChunks guardrails", () => {
       { environment: { name: "worker" }, meta: { rolldownVersion: "1.2.15" } },
       outputOpts,
     ) as { codeSplitting: { groups: Array<Record<string, unknown>> } };
-    expect(v12.codeSplitting.groups[0]).toHaveProperty("debugName", "cf-heavy-hitters");
+    expect(v12.codeSplitting.groups.map((g) => g.debugName)).toContain("cf-heavy-hitters");
+    expect(v12.codeSplitting.groups.map((g) => g.debugName)).toContain("cf-inline-assets");
   });
 
   it("clears codeSplitting: false for monolith when multi-entry input is added late", () => {

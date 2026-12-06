@@ -20,6 +20,7 @@ const VALID_STRATEGIES = new Set([
 ]);
 
 const NODE_MODULES_RE = /[/\\]node_modules[/\\]/;
+const INLINE_ASSET_QUERY_RE = /[?&](?:inline|raw)(?:&|$)/;
 
 // Matches Rolldown's default_sanitize_relative_file_name plus `\` so escaped
 // virtual IDs are not treated as path separators by Workers' URL-based module
@@ -117,10 +118,45 @@ function isPluginOwnedChunkName(name) {
   return (
     typeof name === "string" &&
     (name.startsWith("pkg-") ||
+      name.startsWith("asset-") ||
       name === "vendor" ||
       name.startsWith("vendor-") ||
       name.startsWith("vendor~"))
   );
+}
+
+/**
+ * Derive a deterministic, collision-safe per-asset chunk name for Vite
+ * `?inline` / `?raw` leaf modules so each large inlined asset gets its own
+ * cached chunk without merging eager and lazy routes together.
+ *
+ * @param {string} id
+ * @param {() => string} getRootDir
+ * @param {any} [ctx]
+ * @returns {string | null}
+ */
+function inlineAssetChunkName(id, getRootDir, ctx) {
+  if (typeof id !== "string" || id.startsWith("\0")) return null;
+  if (!INLINE_ASSET_QUERY_RE.test(id)) return null;
+
+  const info = typeof ctx?.getModuleInfo === "function" ? ctx.getModuleInfo(id) : null;
+  if (
+    info &&
+    ((info.importedIds && info.importedIds.length > 0) ||
+      (info.dynamicallyImportedIds && info.dynamicallyImportedIds.length > 0))
+  ) {
+    return null;
+  }
+
+  const filePath = id.split(/[?#]/, 1)[0];
+  const rel = path.relative(getRootDir(), filePath).replace(/\\/g, "/");
+  const base = path.posix
+    .basename(rel)
+    .replace(/[^a-zA-Z0-9._-]/g, "_")
+    .replace(/^\.+/, "")
+    .slice(0, 48);
+  const hash = createHash("sha256").update(rel).digest("hex").slice(0, 8);
+  return `asset-${base || "inline"}-${hash}`;
 }
 
 function isVendorChunk(chunk) {
@@ -155,6 +191,9 @@ function buildCodeSplitting(opts) {
     vendorEntriesAwareMergeThreshold,
     includeVersionInChunkName,
     isPureVendor,
+    splitInlineAssets,
+    extraGroups,
+    getRootDir,
   } = opts;
 
   const allowVendor = vendorEntriesAware ? () => true : isPureVendor;
@@ -173,9 +212,25 @@ function buildCodeSplitting(opts) {
       }
     : {};
 
+  const prefixGroups = [
+    ...(Array.isArray(extraGroups) ? extraGroups : []),
+    ...(splitInlineAssets
+      ? [
+          {
+            name: (id, ctx) => inlineAssetChunkName(id, getRootDir, ctx),
+            debugName: "cf-inline-assets",
+            test: INLINE_ASSET_QUERY_RE,
+            priority: 30,
+            minSize: vendorMinSize,
+          },
+        ]
+      : []),
+  ];
+
   if (strategy === "vendor-split") {
     return {
       groups: [
+        ...prefixGroups,
         {
           name: (id, ctx) => (allowVendor(id, ctx) ? "vendor" : null),
           debugName: "cf-vendor",
@@ -196,6 +251,7 @@ function buildCodeSplitting(opts) {
   if (strategy === "per-package") {
     return {
       groups: [
+        ...prefixGroups,
         {
           name: (id, ctx) => (allowVendor(id, ctx) ? pkgNamer(id) : null),
           debugName: "cf-per-package",
@@ -214,6 +270,7 @@ function buildCodeSplitting(opts) {
 
   return {
     groups: [
+      ...prefixGroups,
       {
         name: (id, ctx) => (allowVendor(id, ctx) ? pkgNamer(id) : null),
         debugName: "cf-heavy-hitters",
@@ -314,6 +371,16 @@ export function cloudflareChunks(userOptions = {}) {
     userOptions.strictExecutionOrder ?? true,
   );
   const includeVersionInChunkName = userOptions.includeVersionInChunkName ?? true;
+  const splitInlineAssets = parseEnvBool(
+    process.env.CF_CHUNKS_SPLIT_INLINE_ASSETS,
+    userOptions.splitInlineAssets ?? true,
+  );
+  const extraGroups = Array.isArray(userOptions.extraGroups) ? userOptions.extraGroups : [];
+  if (extraGroups.length > 0 && (strategy === "baseline" || strategy === "monolith")) {
+    console.warn(
+      `[cloudflare-chunks] Ignoring extraGroups on strategy "${strategy}" because it does not use codeSplitting.groups.`,
+    );
+  }
   const chunkDir = (userOptions.chunkDir ?? "pkg").replace(/^\/+|\/+$/g, "");
   const report = parseEnvBool(process.env.CF_CHUNKS_REPORT, userOptions.report ?? true);
   const benchmarkCase =
@@ -424,6 +491,9 @@ export function cloudflareChunks(userOptions = {}) {
               vendorEntriesAwareMergeThreshold,
               includeVersionInChunkName,
               isPureVendor: pureChecker.isPureVendor,
+              splitInlineAssets,
+              extraGroups,
+              getRootDir: () => rootDir,
             });
 
       if (strategy === "monolith" && multiInput) {
@@ -545,6 +615,9 @@ export function cloudflareChunks(userOptions = {}) {
             vendorEntriesAwareMergeThreshold: undefined,
             includeVersionInChunkName,
             isPureVendor: pureChecker.isPureVendor,
+            splitInlineAssets,
+            extraGroups,
+            getRootDir: () => rootDir,
           }),
         };
         changed = true;

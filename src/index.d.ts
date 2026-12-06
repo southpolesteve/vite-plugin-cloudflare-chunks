@@ -74,6 +74,20 @@ export interface CloudflareChunksOptions {
    * same package are bundled (default: `true`).
    */
   includeVersionInChunkName?: boolean;
+  /**
+   * Split large Vite `?inline` and `?raw` leaf assets (>= `vendorMinSize`) into
+   * their own per-asset cached chunks so app edits don't invalidate embedded fonts,
+   * images, or templates (default: `true`).
+   * Override via `CF_CHUNKS_SPLIT_INLINE_ASSETS=0|1`.
+   */
+  splitInlineAssets?: boolean;
+  /**
+   * Additional Rolldown `codeSplitting.groups` entries prepended ahead of the
+   * strategy's built-in groups (e.g. for large generated data tables or stable
+   * workspace packages outside `node_modules`). Ignored on `"baseline"` and
+   * `"monolith"`.
+   */
+  extraGroups?: Array<Record<string, unknown>>;
 
   /**
    * Subdirectory inside the Worker output directory for emitted chunks
