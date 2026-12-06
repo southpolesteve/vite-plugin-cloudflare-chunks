@@ -28,7 +28,7 @@ export default app;
 `,
   );
 
-  async function buildAll() {
+  async function buildAll(benchmarkStartup = false) {
     for (const strategy of STRATEGIES) {
       const builder = await createBuilder({
         root: dir,
@@ -49,7 +49,7 @@ export default app;
             },
           },
         },
-        plugins: [cloudflareChunks({ strategy, report: true })],
+        plugins: [cloudflareChunks({ strategy, report: true, benchmarkStartup, startupRuns: 5 })],
       });
       await builder.build(builder.environments.bench_worker);
     }
@@ -59,7 +59,7 @@ export default app;
 
   const workerPath = path.join(dir, "src/worker.ts");
   writeFileSync(workerPath, readFileSync(workerPath, "utf8").replace("bench-v1", "bench-v2"));
-  await buildAll();
+  await buildAll(true);
 
   const reportDir = path.join(dir, ".cloudflare/chunk-report");
   const md = execFileSync(process.execPath, [path.resolve("bin/cf-chunks-report.mjs"), reportDir], {

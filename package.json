@@ -1,6 +1,6 @@
 {
   "name": "vite-plugin-cloudflare-chunks",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Experimental Rolldown code-splitting strategies for Cloudflare Workers (@cloudflare/vite-plugin + Vite 8)",
   "keywords": [
     "cloudflare",
@@ -18,7 +18,8 @@
     "url": "https://github.com/southpolesteve/vite-plugin-cloudflare-chunks.git"
   },
   "bin": {
-    "cf-chunks-report": "./bin/cf-chunks-report.mjs"
+    "cf-chunks-report": "./bin/cf-chunks-report.mjs",
+    "cf-chunks-startup": "./bin/cf-chunks-startup.mjs"
   },
   "files": [
     "src",

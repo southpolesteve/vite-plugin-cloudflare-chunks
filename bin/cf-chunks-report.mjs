@@ -96,6 +96,7 @@ for (const [envName, allReports] of byEnv.entries()) {
 
   if (reports.length > 0) {
     const showDiffVsPrevious = reports.some((r) => r.diffVsPrevious != null);
+    const showStartup = reports.some((r) => r.startup != null && !r.startup.skipped);
     const headers = [
       "Strategy",
       "Chunks",
@@ -105,6 +106,7 @@ for (const [envName, allReports] of byEnv.entries()) {
       "Entry Chunks",
       "Vendor Chunks",
       "Build Time",
+      ...(showStartup ? ["Workerd Startup"] : []),
       ...(showDiffVsPrevious ? ["Bytes Unchanged vs Previous"] : []),
     ];
     const align = ["---", ...headers.slice(1).map(() => "---:")];
@@ -129,6 +131,24 @@ for (const [envName, allReports] of byEnv.entries()) {
             : `${formatKiB(s.staticGraph.gzipBytes)} (${staticDelta})`;
       }
       const buildMs = r.buildDurationMs !== null ? `${r.buildDurationMs} ms` : "—";
+      let startupCell = "—";
+      if (r.startup && !r.startup.skipped) {
+        if (!r.startup.ok) {
+          startupCell = "FAILED";
+        } else {
+          const baseDelta = baseline?.startup?.ok ? baseline.startup.deltaMs : null;
+          const pct =
+            r === baseline
+              ? "baseline"
+              : baseDelta && baseDelta > 0
+                ? formatDeltaPct(r.startup.deltaMs, baseDelta)
+                : null;
+          startupCell =
+            `${r.startup.medianMs} ms (+${r.startup.deltaMs} ms net` +
+            (pct ? `, ${pct}` : "") +
+            ")";
+        }
+      }
 
       const cells = [
         `\`${r.strategy}\``,
@@ -139,6 +159,7 @@ for (const [envName, allReports] of byEnv.entries()) {
         formatKiB(s.entryRawBytes),
         formatKiB(s.vendorRawBytes),
         buildMs,
+        ...(showStartup ? [startupCell] : []),
         ...(showDiffVsPrevious ? [formatReuse(r.diffVsPrevious)] : []),
       ];
       console.log(`| ${cells.join(" | ")} |`);

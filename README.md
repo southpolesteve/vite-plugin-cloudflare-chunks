@@ -204,6 +204,8 @@ See [`src/index.d.ts`](./src/index.d.ts) for full TypeScript definitions:
 - `vendorEntriesAwareMergeThreshold`: bytes (optional when `vendorEntriesAware` is enabled, env `CF_CHUNKS_ENTRIES_AWARE_MERGE_THRESHOLD`)
 - `vendorMaxSize`: bytes (default `2_000_000`, env `CF_CHUNKS_VENDOR_MAX_SIZE`)
 - `strictExecutionOrder`: boolean (default `true`, env `CF_CHUNKS_STRICT_EXECUTION_ORDER`)
+- `benchmarkStartup`: boolean (default `false`, env `CF_CHUNKS_BENCH_STARTUP=1`) — measures cold `workerd` startup + ES module evaluation time in `closeBundle` (compared against an empty-Worker baseline) and adds a **Workerd Startup** column to `cf-chunks-report`. Also available standalone via `npx cf-chunks-startup <worker-out-dir>`.
+- `startupRuns`: number (default `9`, env `CF_CHUNKS_STARTUP_RUNS`) — cold `workerd` runs per strategy when `benchmarkStartup` is enabled.
 - `includeVersionInChunkName`: boolean (default `true`)
 - `stableChunkNames`: boolean (experimental, default `false`, env `CF_CHUNKS_STABLE_NAMES`)
 - `chunkDir`: string (default `"pkg"`)

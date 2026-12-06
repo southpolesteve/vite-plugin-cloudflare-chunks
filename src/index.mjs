@@ -5,6 +5,9 @@ import { gzipSync } from "node:zlib";
 import { BENCHMARK_CASES, compareWithReport, staticGraph } from "./benchmark.mjs";
 import { createPackageNamer } from "./package-name.mjs";
 import { createPureVendorChecker } from "./pure-vendor.mjs";
+import { measureWorkerdStartup, resolveWorkerd } from "./startup-bench.mjs";
+
+export { measureWorkerdStartup, resolveWorkerd };
 import { stableChunkFileNames } from "./stable-chunk-names.mjs";
 
 const VALID_STRATEGIES = new Set([
@@ -322,6 +325,14 @@ export function cloudflareChunks(userOptions = {}) {
     );
   }
   const reportDir = userOptions.reportDir ?? ".cloudflare/chunk-report";
+  const benchmarkStartup = parseEnvBool(
+    process.env.CF_CHUNKS_BENCH_STARTUP,
+    userOptions.benchmarkStartup ?? false,
+  );
+  const startupRuns = Math.max(
+    1,
+    Number(process.env.CF_CHUNKS_STARTUP_RUNS ?? userOptions.startupRuns ?? 9) || 9,
+  );
   const override = userOptions.override ?? Boolean(envStrategy);
   const explicitEnvironments = userOptions.environments;
 
@@ -335,6 +346,9 @@ export function cloudflareChunks(userOptions = {}) {
   const envStartTimes = new Map();
   /** @type {Map<string, ReturnType<typeof createPureVendorChecker>>} */
   const envPureCheckers = new Map();
+  /** @type {Map<string, { reportPath: string, payload: any, entryFile?: string, outDir: string }>} */
+  const pendingStartupBench = new Map();
+  let cachedEmptyBaselineMs = null;
   let rootDir = process.cwd();
 
   return {
@@ -710,6 +724,71 @@ export function cloudflareChunks(userOptions = {}) {
           (buildDurationMs !== null ? ` build=${buildDurationMs}ms` : "") +
           diffNote,
       );
+
+      if (benchmarkStartup) {
+        const bundleOutDir = this.environment?.config?.build?.outDir
+          ? path.resolve(rootDir, this.environment.config.build.outDir)
+          : null;
+        if (bundleOutDir) {
+          const entryChunk = chunkSummaries.find((c) => c.isEntry);
+          pendingStartupBench.set(envName, {
+            reportPath,
+            payload,
+            entryFile: entryChunk?.fileName,
+            outDir: bundleOutDir,
+          });
+        }
+      }
+    },
+
+    closeBundle() {
+      if (!benchmarkStartup) return;
+      const envName = this.environment?.name;
+      if (!envName) return;
+      const pending = pendingStartupBench.get(envName);
+      if (!pending) return;
+      pendingStartupBench.delete(envName);
+
+      const startup = measureWorkerdStartup({
+        outDir: pending.outDir,
+        entryFile: pending.entryFile,
+        cwd: rootDir,
+        runs: startupRuns,
+        ...(cachedEmptyBaselineMs !== null ? { emptyBaselineMs: cachedEmptyBaselineMs } : {}),
+      });
+
+      if (typeof startup.emptyMedianMs === "number") {
+        cachedEmptyBaselineMs = startup.emptyMedianMs;
+      }
+
+      if (startup.skipped) {
+        console.warn(`[cloudflare-chunks] Skipping workerd startup bench: ${startup.error}`);
+        return;
+      }
+
+      pending.payload.startup = startup;
+      try {
+        writeFileSync(pending.reportPath, JSON.stringify(pending.payload, null, 2) + "\n", "utf8");
+      } catch (err) {
+        this.warn(
+          `[cloudflare-chunks] Failed to update startup stats in ${pending.reportPath}: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        );
+      }
+
+      if (startup.ok) {
+        console.log(
+          `[cloudflare-chunks] env=${envName} strategy=${pending.payload.strategy} ` +
+            `workerd-startup=${startup.medianMs}ms (net +${startup.deltaMs}ms vs ${startup.emptyMedianMs}ms empty, ` +
+            `min=${startup.minMs}ms, p95=${startup.p95Ms}ms, runs=${startup.runs})`,
+        );
+      } else {
+        console.warn(
+          `[cloudflare-chunks] env=${envName} strategy=${pending.payload.strategy} ` +
+            `workerd-startup FAILED: ${startup.error}`,
+        );
+      }
     },
   };
 }

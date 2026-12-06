@@ -114,6 +114,17 @@ export interface CloudflareChunksOptions {
    * (default: `".cloudflare/chunk-report"`).
    */
   reportDir?: string;
+  /**
+   * Measure cold `workerd` startup + ES module evaluation time in `closeBundle`
+   * and record results in the JSON report (default: `false`).
+   * Override via `CF_CHUNKS_BENCH_STARTUP=1`. Requires `workerd` to be installed.
+   */
+  benchmarkStartup?: boolean;
+  /**
+   * Number of cold `workerd` runs per strategy when `benchmarkStartup` is enabled
+   * (default: `9`). Override via `CF_CHUNKS_STARTUP_RUNS`.
+   */
+  startupRuns?: number;
 
   /**
    * Save a named benchmark case. Each edit is compared to the reference for
@@ -123,5 +134,39 @@ export interface CloudflareChunksOptions {
 }
 
 export declare function cloudflareChunks(options?: CloudflareChunksOptions): Plugin;
+
+export interface WorkerdStartupResult {
+  ok: boolean;
+  skipped: boolean;
+  error: string | null;
+  workerdVersion: string | null;
+  entryFile?: string;
+  moduleCount?: number;
+  runs: number;
+  emptyMedianMs: number | null;
+  medianMs: number | null;
+  deltaMs: number | null;
+  minMs: number | null;
+  p95Ms: number | null;
+}
+
+export interface MeasureWorkerdStartupOptions {
+  outDir: string;
+  entryFile?: string;
+  cwd?: string;
+  runs?: number;
+  warmup?: number;
+  compatibilityDate?: string;
+  compatibilityFlags?: string[];
+  emptyBaselineMs?: number;
+}
+
+export function resolveWorkerd(cwd?: string): {
+  bin: string;
+  compatibilityDate: string;
+  version: string | null;
+} | null;
+
+export function measureWorkerdStartup(options: MeasureWorkerdStartupOptions): WorkerdStartupResult;
 
 export default cloudflareChunks;
