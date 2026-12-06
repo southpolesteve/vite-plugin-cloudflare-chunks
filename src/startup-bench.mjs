@@ -12,6 +12,7 @@ import {
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const HARNESS_MODULE = "__cf_chunks_startup_probe__.mjs";
 const CAPNP_FILE = "__cf_chunks_startup_probe__.capnp";
@@ -27,15 +28,40 @@ const DEFAULT_WARMUP = 1;
  * @param {string} [cwd]
  * @returns {{ bin: string, compatibilityDate: string, version: string | null } | null}
  */
-export function resolveWorkerd(cwd = process.cwd()) {
-  const candidates = [
-    path.join(cwd, "package.json"),
-    path.join(path.dirname(new URL(import.meta.url).pathname), "../package.json"),
+/**
+ * Try to load `workerd` from a given `package.json` path, walking through
+ * transitive Cloudflare toolchain dependencies (`miniflare`, `@cloudflare/vite-plugin`,
+ * `wrangler`) so isolated package managers like bun and pnpm resolve cleanly.
+ *
+ * @param {string} basePkgPath
+ * @returns {{ bin: string, compatibilityDate: string, version: string | null } | null}
+ */
+function tryResolveWorkerdFrom(basePkgPath) {
+  /** @type {Array<(req: NodeRequire) => NodeRequire | null>} */
+  const hops = [
+    (req) => req,
+    (req) => createRequire(req.resolve("miniflare/package.json")),
+    (req) => {
+      const cfReq = createRequire(req.resolve("@cloudflare/vite-plugin/package.json"));
+      return createRequire(cfReq.resolve("miniflare/package.json"));
+    },
+    (req) => {
+      const wrReq = createRequire(req.resolve("wrangler/package.json"));
+      return createRequire(wrReq.resolve("miniflare/package.json"));
+    },
   ];
 
-  for (const pkgPath of candidates) {
+  let rootReq;
+  try {
+    rootReq = createRequire(basePkgPath);
+  } catch {
+    return null;
+  }
+
+  for (const getReq of hops) {
     try {
-      const req = createRequire(pkgPath);
+      const req = getReq(rootReq);
+      if (!req) continue;
       const mod = req("workerd");
       const bin = typeof mod === "string" ? mod : mod?.default;
       if (bin && existsSync(bin)) {
@@ -46,8 +72,21 @@ export function resolveWorkerd(cwd = process.cwd()) {
         };
       }
     } catch {
-      // try next candidate
+      // try next hop
     }
+  }
+  return null;
+}
+
+export function resolveWorkerd(cwd = process.cwd()) {
+  const candidates = [
+    path.join(cwd, "package.json"),
+    path.join(path.dirname(fileURLToPath(import.meta.url)), "../package.json"),
+  ];
+
+  for (const pkgPath of candidates) {
+    const resolved = tryResolveWorkerdFrom(pkgPath);
+    if (resolved) return resolved;
   }
 
   // Fallback to `workerd` on PATH
@@ -68,14 +107,14 @@ export function resolveWorkerd(cwd = process.cwd()) {
 
 /**
  * Walk emitted files under `rootDir` and classify them into workerd module
- * entries (`esModule`, `wasmModule`, `json`, `text`, `data`).
+ * entries (`esModule`, `wasm`, `json`, `text`, `data`).
  *
  * @param {string} rootDir
  * @param {string} [sub]
- * @returns {Array<{ rel: string, kind: "esModule" | "wasmModule" | "json" | "text" | "data" }>}
+ * @returns {Array<{ rel: string, kind: "esModule" | "wasm" | "json" | "text" | "data" }>}
  */
 function collectBundleModules(rootDir, sub = "") {
-  /** @type {Array<{ rel: string, kind: "esModule" | "wasmModule" | "json" | "text" | "data" }>} */
+  /** @type {Array<{ rel: string, kind: "esModule" | "wasm" | "json" | "text" | "data" }>} */
   const out = [];
   const dir = sub ? path.join(rootDir, sub) : rootDir;
   for (const ent of readdirSync(dir, { withFileTypes: true })) {
@@ -88,7 +127,7 @@ function collectBundleModules(rootDir, sub = "") {
     } else if (ent.name.endsWith(".js") || ent.name.endsWith(".mjs")) {
       out.push({ rel, kind: "esModule" });
     } else if (ent.name.endsWith(".wasm")) {
-      out.push({ rel, kind: "wasmModule" });
+      out.push({ rel, kind: "wasm" });
     } else if (ent.name.endsWith(".json")) {
       out.push({ rel, kind: "json" });
     } else if (TEXT_MODULE_EXTS.has(path.extname(ent.name).toLowerCase())) {
