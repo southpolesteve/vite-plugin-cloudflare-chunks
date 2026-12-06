@@ -46,7 +46,11 @@ export default app;
   return dir;
 }
 
-async function runBuild(root: string, strategy: "monolith" | "adaptive") {
+async function runBuild(
+  root: string,
+  strategy: "monolith" | "adaptive",
+  extraOpts: Record<string, unknown> = {},
+) {
   const builder = await createBuilder({
     root,
     logLevel: "silent",
@@ -79,7 +83,7 @@ async function runBuild(root: string, strategy: "monolith" | "adaptive") {
         },
       },
     },
-    plugins: [cloudflareChunks({ strategy, report: true })],
+    plugins: [cloudflareChunks({ strategy, report: true, ...extraOpts })],
   });
   await builder.buildApp();
 }
@@ -133,5 +137,18 @@ describe("Vite 8 + Rolldown integration", () => {
     expect(reportOut).toContain("### Environment: `worker`");
     expect(reportOut).toContain("| `monolith` |");
     expect(reportOut).toContain("| `adaptive` |");
+  });
+
+  it("falls back cleanly when vendorEntriesAware is used with preserveEntrySignatures: strict", async () => {
+    const root = makeFixture();
+    await runBuild(root, "adaptive", { vendorEntriesAware: true });
+    const report = JSON.parse(
+      readFileSync(
+        path.join(root, ".cloudflare/chunk-report/worker--adaptive-entries-aware.json"),
+        "utf8",
+      ),
+    );
+    expect(report.entriesAwareFallback).toBe(true);
+    expect(report.summary.chunkCount).toBeGreaterThanOrEqual(3);
   });
 });

@@ -341,6 +341,8 @@ export function cloudflareChunks(userOptions = {}) {
   /** @type {Set<string>} */
   const multiEntryEnvs = new Set();
   /** @type {Set<string>} */
+  const strictEntrySignatureEnvs = new Set();
+  /** @type {Set<string>} */
   const warnedSkipEnvs = new Set();
   /** @type {Map<string, number>} */
   const envStartTimes = new Map();
@@ -465,6 +467,9 @@ export function cloudflareChunks(userOptions = {}) {
       if (isMultiInput(inputOptions?.input)) {
         multiEntryEnvs.add(envName);
       }
+      if (inputOptions?.preserveEntrySignatures === "strict") {
+        strictEntrySignatureEnvs.add(envName);
+      }
       return null;
     },
 
@@ -474,6 +479,9 @@ export function cloudflareChunks(userOptions = {}) {
 
       if (isMultiInput(inputOptions?.input)) {
         multiEntryEnvs.add(envName);
+      }
+      if (inputOptions?.preserveEntrySignatures === "strict") {
+        strictEntrySignatureEnvs.add(envName);
       }
 
       // Skip scan-only passes (e.g. @vitejs/plugin-rsc sets build.write = false).
@@ -507,6 +515,38 @@ export function cloudflareChunks(userOptions = {}) {
             `clearing codeSplitting: false and using Rolldown's default baseline for "monolith".`,
         );
         next = { ...next, codeSplitting: undefined };
+        changed = true;
+      }
+
+      // Safety fallback when the Worker plugin sets preserveEntrySignatures: "strict"
+      // (e.g. @cloudflare/vite-plugin or Alchemy), which Rolldown rejects alongside
+      // includeDependenciesRecursively: false (used by vendorEntriesAware).
+      // Falling back to pure-vendor non-entries-aware groups avoids weakening
+      // preserveEntrySignatures (which would allow extra exports on the Worker entry).
+      if (vendorEntriesAware && strictEntrySignatureEnvs.has(envName)) {
+        console.warn(
+          `[cloudflare-chunks] Environment "${envName}" uses preserveEntrySignatures: "strict", ` +
+            `which Rolldown does not allow with includeDependenciesRecursively: false; ` +
+            `falling back to pure-vendor groups without vendorEntriesAware.`,
+        );
+        let pureChecker = envPureCheckers.get(envName);
+        if (!pureChecker) {
+          pureChecker = createPureVendorChecker();
+          envPureCheckers.set(envName, pureChecker);
+        }
+        next = {
+          ...next,
+          codeSplitting: buildCodeSplitting({
+            strategy,
+            heavyHitterMinSize,
+            vendorMinSize,
+            vendorMaxSize,
+            vendorEntriesAware: false,
+            vendorEntriesAwareMergeThreshold: undefined,
+            includeVersionInChunkName,
+            isPureVendor: pureChecker.isPureVendor,
+          }),
+        };
         changed = true;
       }
 
@@ -664,6 +704,10 @@ export function cloudflareChunks(userOptions = {}) {
         ...(strategy === "monolith" &&
           multiEntryEnvs.has(envName) && {
             multiEntryFallback: true,
+          }),
+        ...(vendorEntriesAware &&
+          strictEntrySignatureEnvs.has(envName) && {
+            entriesAwareFallback: true,
           }),
         options: {
           heavyHitterMinSize:
