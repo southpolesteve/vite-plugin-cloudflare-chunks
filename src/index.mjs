@@ -374,11 +374,13 @@ export function cloudflareChunks(userOptions = {}) {
     strategy !== "monolith" &&
     strictExecutionOrder &&
     requestedOnDemandWrapping;
+  const noStrict = strategy !== "baseline" && strategy !== "monolith" && !strictExecutionOrder;
   const reportStrategy = [
     strategy,
     ...(vendorEntriesAware ? ["entries-aware"] : []),
     ...(stableChunkNames ? ["stable-names"] : []),
     ...(onDemandWrapping ? ["on-demand"] : []),
+    ...(noStrict ? ["no-strict"] : []),
   ].join("-");
   const includeVersionInChunkName = parseEnvBool(
     process.env.CF_CHUNKS_INCLUDE_VERSION,

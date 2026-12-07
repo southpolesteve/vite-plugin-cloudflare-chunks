@@ -20,12 +20,16 @@ export const STRATEGY_ORDER = [
 const SUFFIX_ORDER = [
   "",
   "-on-demand",
+  "-no-strict",
   "-entries-aware",
   "-entries-aware-on-demand",
+  "-entries-aware-no-strict",
   "-stable-names",
   "-stable-names-on-demand",
+  "-stable-names-no-strict",
   "-entries-aware-stable-names",
   "-entries-aware-stable-names-on-demand",
+  "-entries-aware-stable-names-no-strict",
 ];
 
 // Match longest base names first so "adaptive-100k" matches before "adaptive".

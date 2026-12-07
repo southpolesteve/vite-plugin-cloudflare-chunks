@@ -185,6 +185,7 @@ test("retains legacy unlabeled comparisons, validates cases, and counts duplicat
   const sorted = [
     "per-package",
     "vendor-split-stable-names",
+    "vendor-split-no-strict",
     "adaptive-entries-aware",
     "vendor-split",
     "adaptive-100k",
@@ -194,6 +195,7 @@ test("retains legacy unlabeled comparisons, validates cases, and counts duplicat
   assert.deepEqual(sorted, [
     "baseline",
     "vendor-split",
+    "vendor-split-no-strict",
     "vendor-split-entries-aware",
     "vendor-split-stable-names",
     "adaptive-100k",
