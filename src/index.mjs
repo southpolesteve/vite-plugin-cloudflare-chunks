@@ -90,6 +90,20 @@ function supportsGroupDebugName(rolldownVersion) {
 }
 
 /**
+ * Rolldown 1.5.0+ (rolldown/rolldown#12155) allows
+ * `codeSplitting.includeDependenciesRecursively: false` alongside
+ * `preserveEntrySignatures: "strict"` when `strictExecutionOrder: true`.
+ * @param {string | undefined} rolldownVersion
+ * @returns {boolean}
+ */
+function supportsStrictEntriesAware(rolldownVersion) {
+  const parsed = parseMajorMinor(rolldownVersion);
+  if (!parsed) return false;
+  const [major, minor] = parsed;
+  return major > 1 || (major === 1 && minor >= 5);
+}
+
+/**
  * Detect whether a Rolldown/Rollup `input` option defines multiple entry points.
  * Rolldown rejects `output.codeSplitting: false` on multi-entry builds.
  * @param {unknown} input
@@ -425,6 +439,8 @@ export function cloudflareChunks(userOptions = {}) {
   /** @type {Set<string>} */
   const strictEntrySignatureEnvs = new Set();
   /** @type {Set<string>} */
+  const entriesAwareFallbackEnvs = new Set();
+  /** @type {Set<string>} */
   const warnedSkipEnvs = new Set();
   /** @type {Map<string, number>} */
   const envStartTimes = new Map();
@@ -626,39 +642,50 @@ export function cloudflareChunks(userOptions = {}) {
         changed = true;
       }
 
+      entriesAwareFallbackEnvs.delete(envName);
+
       // Safety fallback when the Worker plugin sets preserveEntrySignatures: "strict"
-      // (e.g. @cloudflare/vite-plugin or Alchemy), which Rolldown rejects alongside
-      // includeDependenciesRecursively: false (used by vendorEntriesAware).
-      // Falling back to pure-vendor non-entries-aware groups avoids weakening
-      // preserveEntrySignatures (which would allow extra exports on the Worker entry).
+      // (e.g. @cloudflare/vite-plugin or Alchemy). Rolldown < 1.5.0 rejects
+      // includeDependenciesRecursively: false alongside preserveEntrySignatures: "strict",
+      // and Rolldown >= 1.5.0 (rolldown/rolldown#12155) allows it only when
+      // strictExecutionOrder: true. Falling back to pure-vendor non-entries-aware groups
+      // avoids weakening preserveEntrySignatures (which would allow extra exports on the Worker entry).
       if (vendorEntriesAware && strictEntrySignatureEnvs.has(envName)) {
-        console.warn(
-          `[cloudflare-chunks] Environment "${envName}" uses preserveEntrySignatures: "strict", ` +
-            `which Rolldown does not allow with includeDependenciesRecursively: false; ` +
-            `falling back to pure-vendor groups without vendorEntriesAware.`,
-        );
-        let pureChecker = envPureCheckers.get(envName);
-        if (!pureChecker) {
-          pureChecker = createPureVendorChecker();
-          envPureCheckers.set(envName, pureChecker);
+        const rolldownVersion = this.meta?.rolldownVersion;
+        const canKeepEntriesAware =
+          supportsStrictEntriesAware(rolldownVersion) && next.strictExecutionOrder === true;
+        if (!canKeepEntriesAware) {
+          entriesAwareFallbackEnvs.add(envName);
+          const reason = !supportsStrictEntriesAware(rolldownVersion)
+            ? `which Rolldown${rolldownVersion ? ` ${rolldownVersion}` : ""} (< 1.5.0) does not allow with includeDependenciesRecursively: false`
+            : `which requires strictExecutionOrder: true alongside includeDependenciesRecursively: false on Rolldown ${rolldownVersion}`;
+          console.warn(
+            `[cloudflare-chunks] Environment "${envName}" uses preserveEntrySignatures: "strict", ` +
+              `${reason}; falling back to pure-vendor groups without vendorEntriesAware.`,
+          );
+          let pureChecker = envPureCheckers.get(envName);
+          if (!pureChecker) {
+            pureChecker = createPureVendorChecker();
+            envPureCheckers.set(envName, pureChecker);
+          }
+          next = {
+            ...next,
+            codeSplitting: buildCodeSplitting({
+              strategy,
+              heavyHitterMinSize,
+              vendorMinSize,
+              vendorMaxSize,
+              vendorEntriesAware: false,
+              vendorEntriesAwareMergeThreshold: undefined,
+              includeVersionInChunkName,
+              isPureVendor: pureChecker.isPureVendor,
+              splitInlineAssets,
+              extraGroups,
+              getRootDir: () => rootDir,
+            }),
+          };
+          changed = true;
         }
-        next = {
-          ...next,
-          codeSplitting: buildCodeSplitting({
-            strategy,
-            heavyHitterMinSize,
-            vendorMinSize,
-            vendorMaxSize,
-            vendorEntriesAware: false,
-            vendorEntriesAwareMergeThreshold: undefined,
-            includeVersionInChunkName,
-            isPureVendor: pureChecker.isPureVendor,
-            splitInlineAssets,
-            extraGroups,
-            getRootDir: () => rootDir,
-          }),
-        };
-        changed = true;
       }
 
       // Strip `debugName` on Rolldown < 1.3 (e.g. Vite 8.1.x / Rolldown 1.1.x)
@@ -816,10 +843,9 @@ export function cloudflareChunks(userOptions = {}) {
           multiEntryEnvs.has(envName) && {
             multiEntryFallback: true,
           }),
-        ...(vendorEntriesAware &&
-          strictEntrySignatureEnvs.has(envName) && {
-            entriesAwareFallback: true,
-          }),
+        ...(entriesAwareFallbackEnvs.has(envName) && {
+          entriesAwareFallback: true,
+        }),
         options: {
           heavyHitterMinSize:
             strategy === "baseline"

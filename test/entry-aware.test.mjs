@@ -89,3 +89,97 @@ test("preserves Rolldown default sanitization plus backslashes, composes custom 
   // Non-worker environments remain untouched.
   assert.equal(plugin.outputOptions.call({ environment: { name: "client" } }, output), null);
 });
+
+test("keeps vendorEntriesAware under preserveEntrySignatures: strict on Rolldown >= 1.5.0 with strictExecutionOrder: true, and falls back otherwise", () => {
+  // Rolldown 1.5.0 + strictExecutionOrder: true -> keep entriesAware, no fallback warning.
+  {
+    const warnings = [];
+    const originalWarn = console.warn;
+    console.warn = (msg) => warnings.push(String(msg));
+    try {
+      const { plugin, output } = configure({
+        strategy: "adaptive",
+        vendorEntriesAware: true,
+        strictExecutionOrder: true,
+      });
+      const ctx15 = { environment: { name: "worker" }, meta: { rolldownVersion: "1.5.0" } };
+      plugin.options.call(ctx15, { preserveEntrySignatures: "strict" });
+      const modified = plugin.outputOptions.call(ctx15, output);
+      const effective = modified ?? output;
+      const vendorGroups = effective.codeSplitting.groups.filter(
+        (g) => g.debugName !== "cf-inline-assets",
+      );
+      for (const group of vendorGroups) {
+        assert.equal(group.entriesAware, true);
+        assert.equal(group.includeDependenciesRecursively, false);
+      }
+      assert.equal(
+        warnings.length,
+        0,
+        `expected no warning on Rolldown 1.5.0, got: ${warnings.join("\n")}`,
+      );
+    } finally {
+      console.warn = originalWarn;
+    }
+  }
+
+  // Rolldown 1.5.0 + strictExecutionOrder: false -> still falls back with warning.
+  {
+    const warnings = [];
+    const originalWarn = console.warn;
+    console.warn = (msg) => warnings.push(String(msg));
+    try {
+      const { plugin, output } = configure({
+        strategy: "adaptive",
+        vendorEntriesAware: true,
+        strictExecutionOrder: false,
+      });
+      const ctx15 = { environment: { name: "worker" }, meta: { rolldownVersion: "1.5.0" } };
+      plugin.options.call(ctx15, { preserveEntrySignatures: "strict" });
+      const modified = plugin.outputOptions.call(ctx15, output);
+      const vendorGroups = modified.codeSplitting.groups.filter(
+        (g) => g.debugName !== "cf-inline-assets",
+      );
+      for (const group of vendorGroups) {
+        assert.equal(group.entriesAware, undefined);
+        assert.equal(group.includeDependenciesRecursively, undefined);
+      }
+      assert.ok(
+        warnings.some((w) => w.includes("requires strictExecutionOrder: true")),
+        `expected strictExecutionOrder warning, got: ${warnings.join("\n")}`,
+      );
+    } finally {
+      console.warn = originalWarn;
+    }
+  }
+
+  // Rolldown 1.4.0 + strictExecutionOrder: true -> still falls back with < 1.5.0 warning.
+  {
+    const warnings = [];
+    const originalWarn = console.warn;
+    console.warn = (msg) => warnings.push(String(msg));
+    try {
+      const { plugin, output } = configure({
+        strategy: "adaptive",
+        vendorEntriesAware: true,
+        strictExecutionOrder: true,
+      });
+      const ctx14 = { environment: { name: "worker" }, meta: { rolldownVersion: "1.4.0" } };
+      plugin.options.call(ctx14, { preserveEntrySignatures: "strict" });
+      const modified = plugin.outputOptions.call(ctx14, output);
+      const vendorGroups = modified.codeSplitting.groups.filter(
+        (g) => g.debugName !== "cf-inline-assets",
+      );
+      for (const group of vendorGroups) {
+        assert.equal(group.entriesAware, undefined);
+        assert.equal(group.includeDependenciesRecursively, undefined);
+      }
+      assert.ok(
+        warnings.some((w) => w.includes("(< 1.5.0)")),
+        `expected < 1.5.0 warning, got: ${warnings.join("\n")}`,
+      );
+    } finally {
+      console.warn = originalWarn;
+    }
+  }
+});
